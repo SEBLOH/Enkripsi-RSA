@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keamanan Pesan Digital</title>
+    <style>
+        /* General styles */
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #0077b6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            background-color: #2b2b2b;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #ffffff;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #bdbdbd;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            color: #ffffff;
+            font-size: 16px;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        input[type="text"], input[type="file"] {
+            width: 85%;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #00b4d8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+            margin-top: 15px;
+        }
+
+        button:hover {
+            background-color: #0096c7;
+        }
+
+        .radio-group {
+            margin-bottom: 20px;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .radio-group label {
+            font-size: 16px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Keamanan Pesan dalam Komunikasi Digital</h1>
+        <p>Website ini membantu membuat atau menerjemahkan pesan rahasia dengan menggunakan enkripsi RSA.</p>
+
+        <!-- Radio Button untuk Pilihan Enkripsi/Dekripsi -->
+        <div class="radio-group">
+            <label>
+                <input type="radio" id="enkripsi" name="mode" value="encrypt" checked onclick="toggleMode()"> Enkripsi
+            </label>
+            <label>
+                <input type="radio" id="dekripsi" name="mode" value="decrypt" onclick="toggleMode()"> Dekripsi
+            </label>
+        </div>
+
+        <!-- Tombol Unduh Kunci -->
+        <form id="downloadKeyForm" action="/generate_keys" method="post" style="margin-bottom: 20px;">
+            <button type="submit">Unduh Kunci</button>
+        </form>
+
+        <!-- Input Kunci untuk Dekripsi -->
+        <div id="uploadKeySection" class="hidden">
+            <label for="uploadKey">Unggah Kunci untuk Dekripsi</label>
+            <input type="file" id="uploadKey" accept=".txt" onchange="handleKeyUpload()">
+        </div>
+
+        <!-- Input Pesan -->
+        <div id="messageSection">
+            <label for="messageInput">Masukkan pesan yang akan diproses</label>
+            <input type="text" id="messageInput" placeholder="Masukkan pesan di sini">
+        </div>
+
+        <!-- Tombol Proses -->
+        <button id="processButton" onclick="processMessage()">Proses</button>
+
+        <!-- Hasil Proses -->
+        <p id="outputMessage"></p>
+    </div>
+
+    <script>
+        let isKeyUploaded = false;
+
+        function toggleMode() {
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+            const messageSection = document.getElementById("messageSection");
+            const uploadKeySection = document.getElementById("uploadKeySection");
+            const downloadKeyForm = document.getElementById("downloadKeyForm");
+            const processButton = document.getElementById("processButton");
+            const messageInput = document.getElementById("messageInput");
+
+            // Reset input dan hasil output
+            messageInput.value = '';
+            document.getElementById("outputMessage").innerText = '';
+
+            if (mode === "encrypt") {
+                messageSection.classList.remove("hidden");
+                uploadKeySection.classList.add("hidden");
+                downloadKeyForm.classList.remove("hidden");
+                processButton.classList.remove("hidden");
+            } else {
+                messageSection.classList.add("hidden");
+                uploadKeySection.classList.remove("hidden");
+                downloadKeyForm.classList.add("hidden");
+                processButton.classList.add("hidden");
+            }
+        }
+
+        function handleKeyUpload() {
+            const fileInput = document.getElementById("uploadKey");
+            const file = fileInput.files[0];
+
+            if (file) {
+                isKeyUploaded = true;
+                document.getElementById("messageSection").classList.remove("hidden");
+                document.getElementById("processButton").classList.remove("hidden");
+            }
+        }
+
+        function processMessage() {
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+            const message = document.getElementById("messageInput").value;
+
+            if (!message && mode === "encrypt") {
+                alert("Pesan tidak boleh kosong!");
+                return;
+            }
+
+            if (!isKeyUploaded && mode === "decrypt") {
+                alert("Harap unggah kunci terlebih dahulu!");
+                return;
+            }
+
+            const endpoint = mode === "encrypt" ? "/encrypt" : "/decrypt";
+            const formData = mode === "encrypt" ? `text=${encodeURIComponent(message)}` : `encrypted_text=${encodeURIComponent(message)}`;
+
+            fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById("outputMessage").innerText = `Error: ${data.error}`;
+                } else {
+                    const result = mode === "encrypt" ? `Hasil Enkripsi: ${data.encrypted}` : `Hasil Dekripsi: ${data.decrypted}`;
+                    document.getElementById("outputMessage").innerText = result;
+                }
+            })
+            .catch(error => {
+                document.getElementById("outputMessage").innerText = `Error: ${error.message}`;
+            });
+        }
+    </script>
+</body>
+</html>
